@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Chirp;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ChirpController extends Controller
 {
@@ -39,10 +41,7 @@ class ChirpController extends Controller
          'message.max' => 'Chirp must be less than 255 characters!',
       ]);
 
-      Chirp::create([
-         'message' => $validated['message'],
-         'user_id' => null,
-      ]);
+      Auth::user()->chirps()->create($validated);
 
       return redirect('/')->with('success', 'Chirp created!');
    }
@@ -58,24 +57,44 @@ class ChirpController extends Controller
    /**
     * Show the form for editing the specified resource.
     */
-   public function edit(string $id)
+   public function edit(Chirp $chirp)
    {
-      //
+      try {
+         $this->authorize('update', $chirp);
+      } catch (AuthorizationException $e) {
+         return redirect('/')->with('error', 'You are not authorized to edit this chirp!');
+      }
+
+      return view('chirps.edit', compact('chirp'));
    }
 
    /**
     * Update the specified resource in storage.
     */
-   public function update(Request $request, string $id)
+   public function update(Request $request, Chirp $chirp)
    {
-      //
+      $this->authorize('update', $chirp);
+
+      $validated = $request->validate([
+         'message' => 'required|string|max:255'
+      ]);
+
+      $chirp->update($validated);
+      return redirect('/')->with('success', 'Chirp updated!');
    }
 
    /**
     * Remove the specified resource from storage.
     */
-   public function destroy(string $id)
+   public function destroy(Chirp $chirp)
    {
-      //
+      try {
+         $this->authorize('update', $chirp);
+      } catch (AuthorizationException $e) {
+         return redirect('/')->with('error', 'You are not authorized to edit this chirp!');
+      }
+
+      $chirp->delete();
+      return redirect('/')->with('success', 'Chirp deleted!');
    }
 }
